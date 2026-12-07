@@ -2376,6 +2376,86 @@ function pullFromCloud(silent = true) {
   dot.className = 'sync-dot busy';
 
   return new Promise(resolve => {
+    let settled = false;
+    const cbName = '__handleCloudData_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    const s = document.createElement('script');
+
+    const cleanup = () => {
+      try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+      if (s && s.parentNode) s.parentNode.removeChild(s);
+    };
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      dot.className = state.students && state.students.length ? 'sync-dot ok' : 'sync-dot';
+      if (!silent) alert('응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.');
+      resolve(false);
+    }, 12000);
+
+    window[cbName] = function(cloudData) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+
+      if (cloudData && Array.isArray(cloudData.students)) {
+        const keepUrl = state.settings.gasUrl;
+        const keepTheme = state.settings.theme;
+        const keepDraft = state.promptDraft;
+
+        state.students = cloudData.students || [];
+        state.incomes = cloudData.incomes || [];
+        state.expenses = cloudData.expenses || [];
+        state.baseBalance = cloudData.baseBalance || 0;
+        if (cloudData.settings) {
+          state.settings.appTitle = cloudData.settings.appTitle || '과외 매니저';
+          state.settings.subjectMode = cloudData.settings.subjectMode || 'single';
+        }
+        if (cloudData.templates) state.templates = cloudData.templates;
+        if (Array.isArray(cloudData.samples) && cloudData.samples.length) state.samples = cloudData.samples;
+
+        state.settings.gasUrl = keepUrl;
+        state.settings.theme = keepTheme;
+        state.promptDraft = keepDraft;
+
+        saveLocalMirrorOnly();
+        applyThemeAndTitle();
+        renderAll();
+
+        dot.className = 'sync-dot ok';
+        if (!silent) {
+          closeModal('settingsModal');
+          alert('구글 시트에서 최신 데이터를 불러왔습니다!');
+        }
+        resolve(true);
+      } else {
+        dot.className = state.students && state.students.length ? 'sync-dot ok' : 'sync-dot';
+        if (!silent) alert('시트에 저장된 데이터가 없습니다.');
+        resolve(false);
+      }
+    };
+
+    const sep = url.includes('?') ? '&' : '?';
+    s.src = `${url}${sep}callback=${cbName}&t=${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    s.onerror = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      dot.className = state.students && state.students.length ? 'sync-dot ok' : 'sync-dot';
+      if (!silent) alert('불러오기 실패: URL 또는 배포 권한을 확인해 주세요.');
+      resolve(false);
+    };
+    document.body.appendChild(s);
+  });
+}
+
+  const dot = document.getElementById('syncDot');
+  dot.className = 'sync-dot busy';
+
+  return new Promise(resolve => {
     window.__handleCloudData = function(cloudData) {
       if (cloudData && Array.isArray(cloudData.students)) {
         const keepUrl = state.settings.gasUrl;
