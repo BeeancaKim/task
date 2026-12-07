@@ -1234,7 +1234,6 @@ try {
   }
 } catch (e) {}
 
-// 시트 업로드는 일절 수행하지 않고, 이 미러링 페이지의 로컬 캐시만 갱신
 function saveLocalMirrorOnly() {
   try {
     localStorage.setItem(MIRROR_STORAGE_KEY, JSON.stringify(state));
@@ -1378,7 +1377,7 @@ function getActiveScheduleForStudent(st) {
   return { ...todayScheds[0], targetDate: null, isMakeupSlot: false, isSkipSlot: false };
 }
 
-// ================= 1. 메인 탭 (조회 전용) =================
+/* ================= 1. 메인 탭 (조회 전용) ================= */
 let showEnded = false;
 
 function buildStudentCardEl(st, activeSc = null) {
@@ -1540,7 +1539,7 @@ document.getElementById('btnToggleEnded').onclick = () => {
   renderMainTab();
 };
 
-// ================= 모달 A: 학생별 전용 달력 (조회 전용) =================
+/* ================= 모달 A: 학생별 전용 달력 (조회 전용) ================= */
 let currentCalStudentId = null;
 let stCalMonthDate = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let stCalSelectedDate = todayIso;
@@ -1663,7 +1662,7 @@ document.getElementById('btnStCalNext').onclick = () => {
   renderStudentCalendarModal();
 };
 
-// ================= 2. 시간표 탭 (조회 전용 미러링) =================
+/* ================= 2. 시간표 탭 (조회 전용 미러링) ================= */
 let ttView = 'block';
 let ttMode = 'actual';
 let currentMonday = getMonday(new Date());
@@ -1870,7 +1869,7 @@ document.getElementById('btnPrevWeek').onclick = () => { currentMonday.setDate(c
 document.getElementById('btnNextWeek').onclick = () => { currentMonday.setDate(currentMonday.getDate() + 7); renderTimetableTab(); };
 document.getElementById('btnThisWeek').onclick = () => { currentMonday = getMonday(new Date()); renderTimetableTab(); };
 
-// ================= 3. 가계부 탭 (조회 전용 미러링) =================
+/* ================= 3. 가계부 탭 (조회 전용 미러링) ================= */
 let finMonthDate = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let selectedFinDate = todayIso;
 let finView = 'calendar';
@@ -2057,7 +2056,7 @@ document.querySelectorAll('#finViewToggle button').forEach(btn => {
 document.getElementById('btnFinPrevMonth').onclick = () => { finMonthDate = new Date(finMonthDate.getFullYear(), finMonthDate.getMonth() - 1, 1); renderFinanceTab(); };
 document.getElementById('btnFinNextMonth').onclick = () => { finMonthDate = new Date(finMonthDate.getFullYear(), finMonthDate.getMonth() + 1, 1); renderFinanceTab(); };
 
-// ================= 4. 4주 결산 탭 (정상 작동) =================
+/* ================= 4. 4주 결산 탭 (정상 작동) ================= */
 let pCalMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
 function getSettlementReadyStudents() {
@@ -2292,7 +2291,7 @@ document.getElementById('btnCopyPrompt').onclick = async () => {
   setTimeout(() => btn.textContent = '복사', 1500);
 };
 
-// 인사말 틀 & 예시 문구 관리 모달 (미러링 로컬 저장)
+/* 인사말 틀 & 예시 문구 관리 모달 (미러링 로컬 저장) */
 document.getElementById('btnManageSamples').onclick = () => {
   if (!state.templates) state.templates = { ...DEFAULT_TEMPLATES };
   document.getElementById('tplHeadInput').value = state.templates.head || DEFAULT_TEMPLATES.head;
@@ -2342,7 +2341,7 @@ document.getElementById('btnSaveSamples').onclick = () => {
   renderPromptGenerator();
 };
 
-// ================= 설정 & 구글 시트 읽기 전용 동기화 =================
+/* ================= 설정 & 구글 시트 읽기 전용 동기화 ================= */
 document.getElementById('btnOpenSettings').onclick = () => {
   document.getElementById('setThemeSelect').value = state.settings.theme || 'auto';
   document.getElementById('setGasUrlInput').value = state.settings.gasUrl || '';
@@ -2449,60 +2448,6 @@ function pullFromCloud(silent = true) {
       resolve(false);
     };
     document.body.appendChild(s);
-  });
-}
-
-  const dot = document.getElementById('syncDot');
-  dot.className = 'sync-dot busy';
-
-  return new Promise(resolve => {
-    window.__handleCloudData = function(cloudData) {
-      if (cloudData && Array.isArray(cloudData.students)) {
-        const keepUrl = state.settings.gasUrl;
-        const keepTheme = state.settings.theme;
-        const keepDraft = state.promptDraft;
-
-        state.students = cloudData.students || [];
-        state.incomes = cloudData.incomes || [];
-        state.expenses = cloudData.expenses || [];
-        state.baseBalance = cloudData.baseBalance || 0;
-        if (cloudData.settings) {
-          state.settings.appTitle = cloudData.settings.appTitle || '과외 매니저';
-          state.settings.subjectMode = cloudData.settings.subjectMode || 'single';
-        }
-        if (cloudData.templates) state.templates = cloudData.templates;
-        if (Array.isArray(cloudData.samples) && cloudData.samples.length) state.samples = cloudData.samples;
-
-        state.settings.gasUrl = keepUrl;
-        state.settings.theme = keepTheme;
-        state.promptDraft = keepDraft;
-
-        saveLocalMirrorOnly();
-        applyThemeAndTitle();
-        renderAll();
-
-        dot.className = 'sync-dot ok';
-        if (!silent) {
-          closeModal('settingsModal');
-          alert('구글 시트에서 최신 데이터를 불러왔습니다!');
-        }
-        resolve(true);
-      } else {
-        dot.className = 'sync-dot';
-        if (!silent) alert('시트에 저장된 데이터가 없습니다.');
-        resolve(false);
-      }
-    };
-
-    const s = document.createElement('script');
-    s.src = url + (url.includes('?') ? '&' : '?') + 'callback=__handleCloudData&t=' + Date.now();
-    s.onerror = () => {
-      dot.className = 'sync-dot';
-      if (!silent) alert('불러오기 실패: URL 또는 배포 권한(모든 사용자)을 확인해 주세요.');
-      resolve(false);
-    };
-    document.body.appendChild(s);
-    setTimeout(() => s.remove(), 4000);
   });
 }
 
